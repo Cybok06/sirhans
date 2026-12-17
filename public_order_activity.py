@@ -1,4 +1,4 @@
-"""Privacy-safe public activity; durations are explicitly illustrative."""
+"""Privacy-safe public activity with recorded delivery times."""
 import random
 import re
 import time
@@ -14,7 +14,7 @@ def activity_time(value):
         return None
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc).isoformat()
+    return value.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
 def masked_phone(value):
@@ -65,8 +65,12 @@ def public_order_activity(orders, store_slug=None, now=None, services=None):
         # whenever at least two distinct masked numbers are available.
         random.Random(f"activity:{store_slug}:{service}").shuffle(candidates)
         item = candidates[bucket % len(candidates)]
-        rng = random.Random(f"duration:{store_slug}:{service}:{bucket}")
-        item["illustrative_minutes"] = rng.choice((1, 3, 5))
+        item["delivery_seconds"] = None
+        if item["placed_at"] and item["delivered_at"]:
+            elapsed = int((datetime.fromisoformat(item["delivered_at"]) -
+                           datetime.fromisoformat(item["placed_at"])).total_seconds())
+            if elapsed >= 0:
+                item["delivery_seconds"] = elapsed
         image = ""
         if services is not None:
             doc = services.find_one({"name": {"$regex": name_pattern, "$options": "i"}}, {"image_url": 1})

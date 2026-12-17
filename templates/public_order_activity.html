@@ -67,7 +67,7 @@
     const valid = date && !Number.isNaN(date.getTime());
     const stamp = element('time', '', valid ? new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Africa/Accra', day: '2-digit', month: 'short',
-      hour: '2-digit', minute: '2-digit', hour12: true
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
     }).format(date) + ' GMT' : 'Not recorded');
     if (valid) stamp.dateTime = date.toISOString();
     group.append(stamp);
@@ -84,7 +84,7 @@
       const seenServices = new Set();
       for (const item of (data.items || []).slice(0, 2)) {
         if (!['MTN NORMAL', 'MTN EXPRESS'].includes(item.service) || seenServices.has(item.service)) continue;
-        if (!/^0\d{2}\*{5}\d{2}$/.test(item.phone) || ![1,3,5].includes(item.illustrative_minutes)) continue;
+        if (!/^0\d{2}\*{5}\d{2}$/.test(item.phone)) continue;
         seenServices.add(item.service);
         const card = element('article', 'order-activity__card');
         if (item.image_url) {
@@ -106,7 +106,14 @@
         const dates = element('div', 'order-activity__dates');
         dates.append(recordedTime('Placed', item.placed_at), recordedTime('Delivered', item.delivered_at));
         const timing = element('div', 'order-activity__timing');
-        timing.append(element('span', '', 'Illustrative delivery time'), element('span', 'order-activity__minutes', `About ${item.illustrative_minutes} min`));
+        const elapsed = item.delivery_seconds;
+        let duration = 'Not recorded';
+        if (Number.isInteger(elapsed) && elapsed >= 0) {
+          const minutes = Math.floor(elapsed / 60);
+          const seconds = elapsed % 60;
+          duration = minutes ? `${minutes} min${seconds ? ` ${seconds} sec` : ''}` : `${seconds} sec`;
+        }
+        timing.append(element('span', '', 'Delivery time'), element('span', 'order-activity__minutes', duration));
         card.append(service, recipient, dates, timing);
         fragment.append(card);
       }

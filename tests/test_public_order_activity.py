@@ -32,7 +32,7 @@ class PublicOrderActivityTests(unittest.TestCase):
         payload = public_order_activity(self.orders, "alpha", now=2400)
         self.assertEqual(1, len(payload["items"]))
         self.assertEqual("024*****30", payload["items"][0]["phone"])
-        self.assertEqual({"service", "phone", "illustrative_minutes", "placed_at", "delivered_at", "image_url"}, set(payload["items"][0]))
+        self.assertEqual({"service", "phone", "delivery_seconds", "placed_at", "delivered_at", "image_url"}, set(payload["items"][0]))
         serialized = json.dumps(payload)
         for secret in ("0241234530", "055", "020", "027", "PRIVATE-ORDER", "private@example.com"):
             self.assertNotIn(secret, serialized)
@@ -46,7 +46,7 @@ class PublicOrderActivityTests(unittest.TestCase):
             self.add_order(phone=f"02412345{suffix:02d}")
         result = public_order_activity(self.orders, now=2450)
         self.assertEqual(1, len(result["items"]))
-        self.assertTrue(all(item["illustrative_minutes"] in (1, 3, 5) for item in result["items"]))
+        self.assertIsNone(result["items"][0]["delivery_seconds"])
         self.assertEqual(result["items"], public_order_activity(self.orders, now=2500)["items"])
         self.assertEqual(250, result["refresh_after_seconds"])
         self.assertEqual(300, public_order_activity(self.orders, now=3600)["refresh_after_seconds"])
@@ -68,6 +68,7 @@ class PublicOrderActivityTests(unittest.TestCase):
             self.assertNotEqual(initial["phone"], following["phone"])
             self.assertEqual("2026-12-17T12:00:00+00:00", initial["placed_at"])
             self.assertEqual("2026-12-17T12:12:00+00:00", initial["delivered_at"])
+            self.assertEqual(720, initial["delivery_seconds"])
             self.assertTrue(initial["image_url"].startswith("https://example.com/"))
 
     def test_missing_timestamps_are_not_invented(self):
@@ -75,6 +76,17 @@ class PublicOrderActivityTests(unittest.TestCase):
         result = public_order_activity(self.orders, now=0)["items"][0]
         self.assertIsNone(result["placed_at"])
         self.assertIsNone(result["delivered_at"])
+        self.assertIsNone(result["delivery_seconds"])
+
+    def test_exact_duration_across_midnight_and_invalid_chronology(self):
+        self.add_order()
+        self.orders.update_one({}, {"$set": {
+            "created_at": datetime(2026, 12, 17, 23, 59, 45),
+            "delivered_at": datetime(2026, 12, 18, 0, 1, 5),
+        }})
+        self.assertEqual(80, public_order_activity(self.orders, now=0)["items"][0]["delivery_seconds"])
+        self.orders.update_one({}, {"$set": {"delivered_at": datetime(2026, 12, 17, 23, 58)}})
+        self.assertIsNone(public_order_activity(self.orders, now=0)["items"][0]["delivery_seconds"])
 
     def test_invalid_numbers_and_duplicate_masks_are_omitted(self):
         self.add_order(phone="bad")

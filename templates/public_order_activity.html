@@ -1,31 +1,32 @@
 <style>
-  .order-activity{--oa-ink:#ecfff8;--oa-muted:#b4dace;margin:22px auto 10px;color:var(--oa-ink);font-family:inherit}
+  .order-activity{--oa-ink:#ecfff8;--oa-muted:#b4dace;margin:12px auto 8px;color:var(--oa-ink);font-family:inherit}
   .order-activity[hidden]{display:none!important}
-  .order-activity__shell{position:relative;isolation:isolate;overflow:hidden;padding:23px;border:1px solid #34d39966;border-radius:24px;background:radial-gradient(ellipse at 95% 0,#0e766e66,transparent 60%),linear-gradient(125deg,#071e25,#0b302b);box-shadow:0 10px 36px #10b98120,inset 0 1px 0 #ffffff12}
+  .order-activity__shell{position:relative;isolation:isolate;overflow:hidden;padding:9px;border:1px solid #34d39966;border-radius:16px;background:radial-gradient(ellipse at 95% 0,#0e766e66,transparent 60%),linear-gradient(125deg,#071e25,#0b302b);box-shadow:0 10px 36px #10b98120,inset 0 1px 0 #ffffff12}
   .order-activity__shell:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 15% 100%,#34d39920,transparent 55%);animation:oa-glow 5s ease-in-out infinite alternate}
-  .order-activity__eyebrow{display:flex;align-items:center;gap:9px;color:#7af0c0;font-size:.69rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px}
+  .order-activity__eyebrow{display:flex;align-items:center;gap:7px;color:#7af0c0;font-size:.6rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin:0 4px 7px}
   .order-activity__dot{width:7px;height:7px;border-radius:50%;background:#6ee7b7;box-shadow:0 0 12px #34d399}
-  .order-activity__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}
-  .order-activity__card{position:relative;isolation:isolate;overflow:hidden;border:1px solid #8de9c850;border-radius:16px;padding:24px;background:#0a302d;box-shadow:inset 0 1px 0 #ffffff08;min-width:0}
+  .order-activity__grid{display:grid;overflow:hidden;border-radius:10px}
+  .order-activity__card{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto;align-items:center;gap:8px 18px;position:relative;isolation:isolate;overflow:hidden;border:1px solid #8de9c850;border-radius:10px;padding:12px 16px;background:#0a302d;box-shadow:inset 0 1px 0 #ffffff08;min-width:0;transform:translateX(-105%);opacity:0;visibility:hidden;transition:transform .55s ease,opacity .55s ease}
+  .order-activity__card.is-active{transform:translateX(0);opacity:1;visibility:visible}
+  .order-activity__card.is-leaving{transform:translateX(105%);visibility:visible}
   .order-activity__background{position:absolute;inset:-20px;width:calc(100% + 40px);height:calc(100% + 40px);object-fit:cover;filter:blur(10px);opacity:.38;z-index:-2;pointer-events:none}
   .order-activity__card:after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,#06231ce8,#06231c99);z-index:-1;pointer-events:none}
-  .order-activity__service{display:flex;align-items:center;gap:9px;font-size:1rem;font-weight:800;color:#c4ffdf;overflow-wrap:anywhere}
-  .order-activity__check{display:grid;place-items:center;width:25px;height:25px;flex-shrink:0;border-radius:50%;background:#34d39922;color:#7af0c0;box-shadow:0 0 16px #34d39918}
-  .order-activity__recipient{margin:18px 0;color:#fff;font-size:clamp(1.5rem,5vw,2rem);font-weight:800;letter-spacing:.07em;font-variant-numeric:tabular-nums}
-  .order-activity__caption{display:block;margin-bottom:4px;color:var(--oa-muted);font-size:.7rem;font-weight:500;letter-spacing:0}
-  .order-activity__dates{display:flex;flex-wrap:wrap;gap:10px 24px;margin:0 0 18px;color:#d7eee2;font-size:.78rem;line-height:1.6}
+  .order-activity__service{grid-column:1;display:flex;align-items:center;gap:7px;font-size:.8rem;font-weight:800;color:#c4ffdf;overflow-wrap:anywhere}
+  .order-activity__check{display:grid;place-items:center;width:20px;height:20px;flex-shrink:0;border-radius:50%;background:#34d39922;color:#7af0c0;box-shadow:0 0 16px #34d39918}
+  .order-activity__recipient{grid-column:2;margin:0;color:#fff;font-size:1.15rem;font-weight:800;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+  .order-activity__caption{display:block;margin-bottom:2px;color:var(--oa-muted);font-size:.6rem;font-weight:500;letter-spacing:0}
+  .order-activity__dates{grid-column:1/3;display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;color:#d7eee2;font-size:.65rem;line-height:1.4}
   .order-activity__dates time{display:block;font-weight:600;color:#effff7}
-  .order-activity__timing{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid #8de9c822;font-size:.71rem;color:var(--oa-muted)}
-  .order-activity__minutes{color:#99f6c9;font-weight:800;font-size:1.1rem;white-space:nowrap}
+  .order-activity__timing{grid-column:3;grid-row:1/3;display:flex;flex-direction:column;gap:4px;font-size:.63rem;color:var(--oa-muted)}
+  .order-activity__minutes{color:#99f6c9;font-weight:800;font-size:.95rem;white-space:nowrap}
   @keyframes oa-glow{to{opacity:.35}}
-  @media(max-width:767px){.order-activity__grid{grid-template-columns:1fr}}
-  @media(max-width:575px){.order-activity{margin-top:14px}.order-activity__shell{padding:17px;border-radius:19px}.order-activity__card{padding:18px}}
-  @media(prefers-reduced-motion:reduce){.order-activity__shell:before{animation:none}}
+  @media(max-width:575px){.order-activity__card{grid-template-columns:minmax(0,1fr) auto;padding:10px;gap:8px}.order-activity__recipient{font-size:1rem}.order-activity__dates{gap:4px 14px}.order-activity__timing{grid-column:1/3;grid-row:auto;flex-direction:row;align-items:center;justify-content:space-between;border-top:1px solid #8de9c822;padding-top:6px}.order-activity__service{font-size:.72rem}}
+  @media(prefers-reduced-motion:reduce){.order-activity__shell:before{animation:none}.order-activity__card{transition:none}}
 </style>
 <section class="order-activity container container-wide" id="publicOrderActivity" aria-label="Delivery spotlight" data-url="{{ activity_url }}" hidden>
   <div class="order-activity__shell">
     <div class="order-activity__eyebrow"><span class="order-activity__dot" aria-hidden="true"></span>Delivery spotlight</div>
-    <div class="order-activity__grid" data-activity-cards aria-live="polite"></div>
+    <div class="order-activity__grid" data-activity-cards aria-roledescription="carousel" aria-label="MTN deliveries"></div>
   </div>
 </section>
 <script>
@@ -33,6 +34,27 @@
   const panel = document.getElementById('publicOrderActivity');
   const cards = panel.querySelector('[data-activity-cards]');
   let timer;
+  let slideTimer;
+  let transitionTimer;
+  let activeIndex = 0;
+  function startSlides() {
+    clearInterval(slideTimer);
+    if (cards.childElementCount < 2) return;
+    slideTimer = setInterval(() => {
+      if (document.hidden) return;
+      const current = cards.children[activeIndex];
+      activeIndex = (activeIndex + 1) % cards.childElementCount;
+      const next = cards.children[activeIndex];
+      current.classList.remove('is-active');
+      current.classList.add('is-leaving');
+      current.setAttribute('aria-hidden', 'true');
+      next.classList.add('is-active');
+      next.setAttribute('aria-hidden', 'false');
+      transitionTimer = setTimeout(() => current.classList.remove('is-leaving'), 600);
+    }, 5000);
+  }
+  panel.addEventListener('mouseenter', () => clearInterval(slideTimer));
+  panel.addEventListener('mouseleave', startSlides);
   const element = (tag, className, content) => {
     const node = document.createElement(tag);
     node.className = className;
@@ -88,11 +110,21 @@
         card.append(service, recipient, dates, timing);
         fragment.append(card);
       }
+      clearInterval(slideTimer);
+      clearTimeout(transitionTimer);
       cards.replaceChildren(fragment);
+      activeIndex = 0;
+      Array.from(cards.children).forEach((card, index) => {
+        card.classList.toggle('is-active', index === 0);
+        card.setAttribute('aria-hidden', index === 0 ? 'false' : 'true');
+      });
       panel.hidden = !cards.childElementCount;
+      startSlides();
       const seconds = Number(data.refresh_after_seconds);
       if (Number.isFinite(seconds)) delay = Math.max(1000, Math.min(300000, seconds * 1000));
     } catch (_) {
+      clearInterval(slideTimer);
+      clearTimeout(transitionTimer);
       panel.hidden = true;
       cards.replaceChildren();
     }

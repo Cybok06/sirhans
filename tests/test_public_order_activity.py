@@ -49,8 +49,8 @@ class PublicOrderActivityTests(unittest.TestCase):
         self.assertEqual(1, len(result["items"]))
         self.assertIsNone(result["items"][0]["delivery_seconds"])
         self.assertEqual(result["items"], public_order_activity(self.orders, now=2500)["items"])
-        self.assertEqual(250, result["refresh_after_seconds"])
-        self.assertEqual(300, public_order_activity(self.orders, now=3600)["refresh_after_seconds"])
+        self.assertEqual(1150, result["refresh_after_seconds"])
+        self.assertEqual(1200, public_order_activity(self.orders, now=3600)["refresh_after_seconds"])
 
     def test_two_mtn_services_rotate_and_use_recorded_dates_and_images(self):
         for service in ("MTN NORMAL", "MTN EXPRESS", "TELECEL", "MTN"):
@@ -63,7 +63,7 @@ class PublicOrderActivityTests(unittest.TestCase):
         for service in ("MTN NORMAL", "MTN EXPRESS"):
             services.insert_one({"name": service, "image_url": "https://example.com/" + service + ".png"})
         first = public_order_activity(self.orders, now=2400, services=services)
-        next_selection = public_order_activity(self.orders, now=2700, services=services)
+        next_selection = public_order_activity(self.orders, now=3600, services=services)
         self.assertEqual(["MTN NORMAL", "MTN EXPRESS"], [item["service"] for item in first["items"]])
         for initial, following in zip(first["items"], next_selection["items"]):
             self.assertNotEqual(initial["phone"], following["phone"])
@@ -92,7 +92,7 @@ class PublicOrderActivityTests(unittest.TestCase):
     def test_example_times_match_allowed_minutes_and_today_or_yesterday(self):
         from datetime import timedelta, timezone
         self.add_order()
-        for hour, minute in ((0, 0), (0, 1), (12, 30), (23, 59)):
+        for hour, minute in ((0, 0), (0, 1), (8, 59), (9, 0), (9, 1), (9, 20), (12, 30), (23, 59)):
             current = datetime(2026, 12, 17, hour, minute, tzinfo=timezone.utc)
             for offset in range(30):
                 now = current + timedelta(days=offset)
@@ -102,7 +102,9 @@ class PublicOrderActivityTests(unittest.TestCase):
                 self.assertIn(item["illustrative_minutes"], (1, 3, 5))
                 self.assertEqual(item["illustrative_minutes"] * 60, (delivered - placed).total_seconds())
                 self.assertLessEqual(delivered, now)
+                self.assertEqual(placed.date(), delivered.date())
                 for timestamp in (placed, delivered):
+                    self.assertGreaterEqual(timestamp.hour, 9)
                     self.assertIn(timestamp.date(), (now.date(), (now - timedelta(days=1)).date()))
 
     def test_invalid_numbers_and_duplicate_masks_are_omitted(self):

@@ -75,7 +75,7 @@
   };
   async function refresh() {
     clearTimeout(timer);
-    let delay = 300000;
+    let delay = 1200000;
     try {
       const response = await fetch(panel.dataset.url, {cache: 'no-store'});
       if (!response.ok) throw new Error('Activity unavailable');
@@ -137,7 +137,7 @@
       panel.hidden = !cards.childElementCount;
       startSlides();
       const seconds = Number(data.refresh_after_seconds);
-      if (Number.isFinite(seconds)) delay = Math.max(1000, Math.min(300000, seconds * 1000));
+      if (Number.isFinite(seconds)) delay = Math.max(1000, Math.min(1200000, seconds * 1000));
     } catch (_) {
       clearInterval(slideTimer);
       clearTimeout(transitionTimer);

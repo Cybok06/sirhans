@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 
-REFRESH_SECONDS = 5 * 60
+REFRESH_SECONDS = 20 * 60
 SPOTLIGHT_SERVICES = ("MTN NORMAL", "MTN EXPRESS")
 
 
@@ -61,7 +61,7 @@ def public_order_activity(orders, store_slug=None, now=None, services=None):
                     })
         if not candidates:
             continue
-        # Stable rotation changes the displayed number at each five-minute boundary
+        # Stable rotation changes the displayed number at each twenty-minute boundary
         # whenever at least two distinct masked numbers are available.
         random.Random(f"activity:{store_slug}:{service}").shuffle(candidates)
         item = candidates[bucket % len(candidates)]
@@ -77,8 +77,16 @@ def public_order_activity(orders, store_slug=None, now=None, services=None):
         minutes = example_rng.choice((1, 3, 5))
         example_now = bucket * REFRESH_SECONDS
         today_start = (example_now // 86400) * 86400
-        earliest_delivery = max(today_start - 86400 + 300, example_now - 86400)
-        example_delivered = example_rng.randint(earliest_delivery, example_now)
+        windows = []
+        for day_start in (today_start - 86400, today_start):
+            # Start placement at 9 AM or later, keep both times on the same
+            # day, and never show delivery in the future.
+            earliest_delivery = day_start + 9 * 3600 + minutes * 60
+            latest_delivery = min(day_start + 86400 - 1, example_now)
+            if earliest_delivery <= latest_delivery:
+                windows.append((earliest_delivery, latest_delivery))
+        earliest_delivery, latest_delivery = example_rng.choice(windows)
+        example_delivered = example_rng.randint(earliest_delivery, latest_delivery)
         item["illustrative_minutes"] = minutes
         epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
         item["example_placed_at"] = activity_time(epoch + timedelta(seconds=example_delivered - minutes * 60))

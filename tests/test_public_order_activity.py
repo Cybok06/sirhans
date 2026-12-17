@@ -32,7 +32,8 @@ class PublicOrderActivityTests(unittest.TestCase):
         payload = public_order_activity(self.orders, "alpha", now=2400)
         self.assertEqual(1, len(payload["items"]))
         self.assertEqual("024*****30", payload["items"][0]["phone"])
-        self.assertEqual({"service", "phone", "delivery_seconds", "placed_at", "delivered_at", "image_url"}, set(payload["items"][0]))
+        self.assertEqual({"service", "phone", "delivery_seconds", "placed_at", "delivered_at", "image_url",
+                          "illustrative_minutes", "example_placed_at", "example_delivered_at"}, set(payload["items"][0]))
         serialized = json.dumps(payload)
         for secret in ("0241234530", "055", "020", "027", "PRIVATE-ORDER", "private@example.com"):
             self.assertNotIn(secret, serialized)
@@ -87,6 +88,22 @@ class PublicOrderActivityTests(unittest.TestCase):
         self.assertEqual(80, public_order_activity(self.orders, now=0)["items"][0]["delivery_seconds"])
         self.orders.update_one({}, {"$set": {"delivered_at": datetime(2026, 12, 17, 23, 58)}})
         self.assertIsNone(public_order_activity(self.orders, now=0)["items"][0]["delivery_seconds"])
+
+    def test_example_times_match_allowed_minutes_and_today_or_yesterday(self):
+        from datetime import timedelta, timezone
+        self.add_order()
+        for hour, minute in ((0, 0), (0, 1), (12, 30), (23, 59)):
+            current = datetime(2026, 12, 17, hour, minute, tzinfo=timezone.utc)
+            for offset in range(30):
+                now = current + timedelta(days=offset)
+                item = public_order_activity(self.orders, now=now.timestamp())["items"][0]
+                placed = datetime.fromisoformat(item["example_placed_at"])
+                delivered = datetime.fromisoformat(item["example_delivered_at"])
+                self.assertIn(item["illustrative_minutes"], (1, 3, 5))
+                self.assertEqual(item["illustrative_minutes"] * 60, (delivered - placed).total_seconds())
+                self.assertLessEqual(delivered, now)
+                for timestamp in (placed, delivered):
+                    self.assertIn(timestamp.date(), (now.date(), (now - timedelta(days=1)).date()))
 
     def test_invalid_numbers_and_duplicate_masks_are_omitted(self):
         self.add_order(phone="bad")

@@ -1,8 +1,8 @@
-"""Privacy-safe public activity with recorded delivery times."""
+"""Privacy-safe completed orders with explicitly illustrative timelines."""
 import random
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 
 REFRESH_SECONDS = 5 * 60
@@ -71,6 +71,18 @@ def public_order_activity(orders, store_slug=None, now=None, services=None):
                            datetime.fromisoformat(item["placed_at"])).total_seconds())
             if elapsed >= 0:
                 item["delivery_seconds"] = elapsed
+        # Example timestamps are separate from the order's recorded timestamps.
+        # Both endpoints stay within today or yesterday in Ghana (UTC).
+        example_rng = random.Random(f"example:{store_slug}:{service}:{bucket}")
+        minutes = example_rng.choice((1, 3, 5))
+        example_now = bucket * REFRESH_SECONDS
+        today_start = (example_now // 86400) * 86400
+        earliest_delivery = max(today_start - 86400 + 300, example_now - 86400)
+        example_delivered = example_rng.randint(earliest_delivery, example_now)
+        item["illustrative_minutes"] = minutes
+        epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+        item["example_placed_at"] = activity_time(epoch + timedelta(seconds=example_delivered - minutes * 60))
+        item["example_delivered_at"] = activity_time(epoch + timedelta(seconds=example_delivered))
         image = ""
         if services is not None:
             doc = services.find_one({"name": {"$regex": name_pattern, "$options": "i"}}, {"image_url": 1})

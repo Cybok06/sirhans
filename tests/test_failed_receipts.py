@@ -40,6 +40,35 @@ class FailedReceiptTests(unittest.TestCase):
         with self.app.app_context():
             return self.module.receipt_catalog(self.services, source, slug)['token']
 
+    def test_sidebar_counts_only_unresolved_entries_after_status_changes(self):
+        self.app.add_url_rule('/test-sidebar-count', 'test_sidebar_count', self.module.receipt_sidebar_context)
+        self.client.post('/api/failed-receipts', json=self.payload)
+        self.assertEqual(0, self.client.get('/test-sidebar-count').get_json()['failed_receipts_count'])
+        with self.client.session_transaction() as session:
+            session.update(role='admin', user_id=str(ObjectId()))
+        self.assertEqual(2, self.client.get('/test-sidebar-count').get_json()['failed_receipts_count'])
+        report = self.db.failed_receipts.find_one()
+        path = f'/admin/failed-receipts/{report["_id"]}/0/status'
+        for status in ('waiting', 'resolved', 'declined', 'rejected', 'cancelled'):
+            with self.subTest(status=status):
+                response = self.client.post(path, data={'csrf_token': 'test-token', 'status': status})
+                self.assertEqual(302, response.status_code)
+                self.assertEqual(1, self.client.get('/test-sidebar-count').get_json()['failed_receipts_count'])
+        self.client.post(f'/admin/failed-receipts/{report["_id"]}/1/status',
+                         data={'csrf_token': 'test-token', 'status': 'resolved'})
+        self.assertEqual(0, self.client.get('/test-sidebar-count').get_json()['failed_receipts_count'])
+
+    def test_sidebar_counts_legacy_missing_status_as_unresolved(self):
+        self.app.add_url_rule('/test-sidebar-count', 'test_sidebar_count', self.module.receipt_sidebar_context)
+        self.db.failed_receipts.insert_many([
+            {'entries': [{'phone': '0240000000'}, {'status': 'waiting'}, {'status': 'resolved'}]},
+            {'entries': []},
+            {},
+        ])
+        with self.client.session_transaction() as session:
+            session.update(role='admin', user_id=str(ObjectId()))
+        self.assertEqual(1, self.client.get('/test-sidebar-count').get_json()['failed_receipts_count'])
+
     def test_batch_and_retry_are_counted_once(self):
         self.assertEqual(self.client.post('/api/failed-receipts', json=self.payload).status_code, 201)
         self.assertEqual(self.client.post('/api/failed-receipts', json=self.payload).status_code, 201)

@@ -148,10 +148,16 @@ def receipt_sidebar_context():
     total = 0
     if session.get('role') == 'admin':
         try:
-            counts = list(reports_col.aggregate([{'$group': {
-                '_id': None,
-                'total': {'$sum': {'$size': {'$ifNull': ['$entries', []]}}},
-            }}]))
+            # Count individual untouched/unresolved entries, not every purchase
+            # in a report batch. Legacy entries without a status are unresolved.
+            counts = list(reports_col.aggregate([
+                {'$unwind': '$entries'},
+                {'$match': {'$or': [
+                    {'entries.status': 'unresolved'},
+                    {'entries.status': {'$exists': False}},
+                ]}},
+                {'$count': 'total'},
+            ]))
             total = counts[0]['total'] if counts else 0
         except PyMongoError:
             current_app.logger.exception('Unable to count failed receipt submissions')

@@ -104,7 +104,7 @@
         const recipient = element('div', 'order-activity__recipient');
         recipient.append(element('span', 'order-activity__caption', 'Completed delivery'), document.createTextNode(item.phone));
         const dates = element('div', 'order-activity__dates');
-        dates.append(recordedTime('Example placed', item.example_placed_at), recordedTime('Example delivered', item.example_delivered_at));
+        dates.append(recordedTime('Placed', item.example_placed_at), recordedTime('Delivered', item.example_delivered_at));
         const timing = element('div', 'order-activity__timing');
         // Calculate from the example timestamps shown above, never order times.
         const placed = item.example_placed_at ? Date.parse(item.example_placed_at) : NaN;

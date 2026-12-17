@@ -133,3 +133,14 @@ venv/
 .venv/
 *.pyc
 sirhans-main_old/
+node_modules/
+dist/
+build/
+.env
+.env.local
+.env.*
+__pycache__/
+venv/
+.venv/
+*.pyc
+sirhans-main_old/

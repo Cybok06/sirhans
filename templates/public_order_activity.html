@@ -75,7 +75,7 @@
   };
   async function refresh() {
     clearTimeout(timer);
-    let delay = 1200000;
+    let delay = 15000;
     try {
       const response = await fetch(panel.dataset.url, {cache: 'no-store'});
       if (!response.ok) throw new Error('Activity unavailable');
@@ -102,13 +102,13 @@
         check.setAttribute('aria-hidden', 'true');
         service.append(check, document.createTextNode(String(item.service)));
         const recipient = element('div', 'order-activity__recipient');
-        recipient.append(element('span', 'order-activity__caption', 'Completed delivery'), document.createTextNode(item.phone));
+        recipient.append(element('span', 'order-activity__caption', 'Last Delivered'), document.createTextNode(item.phone));
         const dates = element('div', 'order-activity__dates');
-        dates.append(recordedTime('Placed', item.example_placed_at), recordedTime('Delivered', item.example_delivered_at));
+        dates.append(recordedTime('Placed', item.placed_at), recordedTime('Delivered', item.delivered_at));
         const timing = element('div', 'order-activity__timing');
-        // Calculate from the example timestamps shown above, never order times.
-        const placed = item.example_placed_at ? Date.parse(item.example_placed_at) : NaN;
-        const delivered = item.example_delivered_at ? Date.parse(item.example_delivered_at) : NaN;
+        // Calculate from this selected order's recorded timestamps.
+        const placed = item.placed_at ? Date.parse(item.placed_at) : NaN;
+        const delivered = item.delivered_at ? Date.parse(item.delivered_at) : NaN;
         const elapsed = Number.isFinite(placed) && Number.isFinite(delivered)
           ? Math.floor(delivered / 1000) - Math.floor(placed / 1000) : null;
         let duration = 'Not recorded';
@@ -122,7 +122,7 @@
           if (seconds || !parts.length) parts.push(`${seconds} sec`);
           duration = parts.join(' ');
         }
-        timing.append(element('span', '', 'Illustrative delivery time'), element('span', 'order-activity__minutes', duration));
+        timing.append(element('span', '', 'Delivery time'), element('span', 'order-activity__minutes', duration));
         card.append(service, recipient, dates, timing);
         fragment.append(card);
       }
@@ -137,7 +137,7 @@
       panel.hidden = !cards.childElementCount;
       startSlides();
       const seconds = Number(data.refresh_after_seconds);
-      if (Number.isFinite(seconds)) delay = Math.max(1000, Math.min(1200000, seconds * 1000));
+      if (Number.isFinite(seconds)) delay = Math.max(1000, Math.min(15000, seconds * 1000));
     } catch (_) {
       clearInterval(slideTimer);
       clearTimeout(transitionTimer);

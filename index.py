@@ -1781,7 +1781,7 @@ def public_activity():
     try:
         payload = public_order_activity(orders_col, services=services_col)
     except Exception:
-        payload = {"items": [], "refresh_after_seconds": 1200}
+        payload = {"items": [], "refresh_after_seconds": 15}
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response

@@ -46,7 +46,7 @@ def public_order_activity(orders, store_slug=None, now=None):
                 seen.add(key)
                 candidates.append({"service": service, "phone": phone})
     rng = random.Random(f"activity:{store_slug or 'public'}:{bucket}")
-    selected = rng.sample(candidates, min(3, len(candidates)))
+    selected = rng.sample(candidates, min(1, len(candidates)))
     for item in selected:
         item["illustrative_minutes"] = rng.choice((1, 3, 5))
     return {

@@ -44,7 +44,7 @@ class PublicOrderActivityTests(unittest.TestCase):
         for suffix in range(10):
             self.add_order(phone=f"02412345{suffix:02d}")
         result = public_order_activity(self.orders, now=2450)
-        self.assertEqual(3, len(result["items"]))
+        self.assertEqual(1, len(result["items"]))
         self.assertTrue(all(item["illustrative_minutes"] in (1, 3, 5) for item in result["items"]))
         self.assertEqual(result["items"], public_order_activity(self.orders, now=2500)["items"])
         self.assertEqual(1150, result["refresh_after_seconds"])

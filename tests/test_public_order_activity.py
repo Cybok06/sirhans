@@ -1,5 +1,6 @@
 import json
 import unittest
+from datetime import datetime
 
 import mongomock
 
@@ -14,7 +15,7 @@ class PublicOrderActivityTests(unittest.TestCase):
         self.orders.insert_one({
             "store_slug": slug, "status": status,
             "order_id": "PRIVATE-ORDER", "customer_email": "private@example.com",
-            "items": [{"phone": phone, "serviceName": "MTN", "line_status": "delivered", **item_fields}],
+            "items": [{"phone": phone, "serviceName": "MTN NORMAL", "line_status": "delivered", **item_fields}],
         })
 
     def test_phone_masking_handles_local_and_country_code(self):
@@ -31,7 +32,7 @@ class PublicOrderActivityTests(unittest.TestCase):
         payload = public_order_activity(self.orders, "alpha", now=2400)
         self.assertEqual(1, len(payload["items"]))
         self.assertEqual("024*****30", payload["items"][0]["phone"])
-        self.assertEqual({"service", "phone", "illustrative_minutes"}, set(payload["items"][0]))
+        self.assertEqual({"service", "phone", "illustrative_minutes", "placed_at", "delivered_at", "image_url"}, set(payload["items"][0]))
         serialized = json.dumps(payload)
         for secret in ("0241234530", "055", "020", "027", "PRIVATE-ORDER", "private@example.com"):
             self.assertNotIn(secret, serialized)
@@ -47,8 +48,33 @@ class PublicOrderActivityTests(unittest.TestCase):
         self.assertEqual(1, len(result["items"]))
         self.assertTrue(all(item["illustrative_minutes"] in (1, 3, 5) for item in result["items"]))
         self.assertEqual(result["items"], public_order_activity(self.orders, now=2500)["items"])
-        self.assertEqual(1150, result["refresh_after_seconds"])
-        self.assertEqual(1200, public_order_activity(self.orders, now=3600)["refresh_after_seconds"])
+        self.assertEqual(250, result["refresh_after_seconds"])
+        self.assertEqual(300, public_order_activity(self.orders, now=3600)["refresh_after_seconds"])
+
+    def test_two_mtn_services_rotate_and_use_recorded_dates_and_images(self):
+        for service in ("MTN NORMAL", "MTN EXPRESS", "TELECEL", "MTN"):
+            for suffix in (30, 31):
+                self.add_order(phone=f"02412345{suffix}", serviceName=service)
+        placed = datetime(2026, 12, 17, 12, 0)
+        delivered = datetime(2026, 12, 17, 12, 12)
+        self.orders.update_many({}, {"$set": {"created_at": placed, "delivered_at": delivered}})
+        services = mongomock.MongoClient().test.services
+        for service in ("MTN NORMAL", "MTN EXPRESS"):
+            services.insert_one({"name": service, "image_url": "https://example.com/" + service + ".png"})
+        first = public_order_activity(self.orders, now=2400, services=services)
+        next_selection = public_order_activity(self.orders, now=2700, services=services)
+        self.assertEqual(["MTN NORMAL", "MTN EXPRESS"], [item["service"] for item in first["items"]])
+        for initial, following in zip(first["items"], next_selection["items"]):
+            self.assertNotEqual(initial["phone"], following["phone"])
+            self.assertEqual("2026-12-17T12:00:00+00:00", initial["placed_at"])
+            self.assertEqual("2026-12-17T12:12:00+00:00", initial["delivered_at"])
+            self.assertTrue(initial["image_url"].startswith("https://example.com/"))
+
+    def test_missing_timestamps_are_not_invented(self):
+        self.add_order()
+        result = public_order_activity(self.orders, now=0)["items"][0]
+        self.assertIsNone(result["placed_at"])
+        self.assertIsNone(result["delivered_at"])
 
     def test_invalid_numbers_and_duplicate_masks_are_omitted(self):
         self.add_order(phone="bad")

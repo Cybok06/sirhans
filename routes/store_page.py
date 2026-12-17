@@ -1593,9 +1593,9 @@ def store_activity(slug):
     if not store:
         abort(404)
     try:
-        payload = public_order_activity(orders_col, store_slug=slug)
+        payload = public_order_activity(orders_col, store_slug=slug, services=services_col)
     except Exception:
-        payload = {"items": [], "refresh_after_seconds": 1200}
+        payload = {"items": [], "refresh_after_seconds": 300}
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response

@@ -1779,9 +1779,9 @@ def render_index_page(services=None, **template_context):
 @index_bp.route("/public-order-activity", methods=["GET"])
 def public_activity():
     try:
-        payload = public_order_activity(orders_col)
+        payload = public_order_activity(orders_col, services=services_col)
     except Exception:
-        payload = {"items": [], "refresh_after_seconds": 1200}
+        payload = {"items": [], "refresh_after_seconds": 300}
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response

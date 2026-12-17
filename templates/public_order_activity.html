@@ -5,15 +5,20 @@
   .order-activity__shell:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 15% 100%,#34d39920,transparent 55%);animation:oa-glow 5s ease-in-out infinite alternate}
   .order-activity__eyebrow{display:flex;align-items:center;gap:9px;color:#7af0c0;font-size:.69rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px}
   .order-activity__dot{width:7px;height:7px;border-radius:50%;background:#6ee7b7;box-shadow:0 0 12px #34d399}
-  .order-activity__grid{display:grid;grid-template-columns:1fr;margin-top:14px}
-  .order-activity__card{border:1px solid #8de9c830;border-radius:16px;padding:24px;background:linear-gradient(135deg,#ffffff0c,#ffffff04);box-shadow:inset 0 1px 0 #ffffff08;min-width:0}
+  .order-activity__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}
+  .order-activity__card{position:relative;isolation:isolate;overflow:hidden;border:1px solid #8de9c850;border-radius:16px;padding:24px;background:#0a302d;box-shadow:inset 0 1px 0 #ffffff08;min-width:0}
+  .order-activity__background{position:absolute;inset:-20px;width:calc(100% + 40px);height:calc(100% + 40px);object-fit:cover;filter:blur(10px);opacity:.38;z-index:-2;pointer-events:none}
+  .order-activity__card:after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,#06231ce8,#06231c99);z-index:-1;pointer-events:none}
   .order-activity__service{display:flex;align-items:center;gap:9px;font-size:1rem;font-weight:800;color:#c4ffdf;overflow-wrap:anywhere}
   .order-activity__check{display:grid;place-items:center;width:25px;height:25px;flex-shrink:0;border-radius:50%;background:#34d39922;color:#7af0c0;box-shadow:0 0 16px #34d39918}
   .order-activity__recipient{margin:18px 0;color:#fff;font-size:clamp(1.5rem,5vw,2rem);font-weight:800;letter-spacing:.07em;font-variant-numeric:tabular-nums}
   .order-activity__caption{display:block;margin-bottom:4px;color:var(--oa-muted);font-size:.7rem;font-weight:500;letter-spacing:0}
+  .order-activity__dates{display:flex;flex-wrap:wrap;gap:10px 24px;margin:0 0 18px;color:#d7eee2;font-size:.78rem;line-height:1.6}
+  .order-activity__dates time{display:block;font-weight:600;color:#effff7}
   .order-activity__timing{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid #8de9c822;font-size:.71rem;color:var(--oa-muted)}
   .order-activity__minutes{color:#99f6c9;font-weight:800;font-size:1.1rem;white-space:nowrap}
   @keyframes oa-glow{to{opacity:.35}}
+  @media(max-width:767px){.order-activity__grid{grid-template-columns:1fr}}
   @media(max-width:575px){.order-activity{margin-top:14px}.order-activity__shell{padding:17px;border-radius:19px}.order-activity__card{padding:18px}}
   @media(prefers-reduced-motion:reduce){.order-activity__shell:before{animation:none}}
 </style>
@@ -34,32 +39,59 @@
     if (content) node.textContent = content;
     return node;
   };
+  const recordedTime = (label, value) => {
+    const group = element('div', '', label);
+    const date = value ? new Date(value) : null;
+    const valid = date && !Number.isNaN(date.getTime());
+    const stamp = element('time', '', valid ? new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Africa/Accra', day: '2-digit', month: 'short',
+      hour: '2-digit', minute: '2-digit', hour12: true
+    }).format(date) + ' GMT' : 'Not recorded');
+    if (valid) stamp.dateTime = date.toISOString();
+    group.append(stamp);
+    return group;
+  };
   async function refresh() {
     clearTimeout(timer);
-    let delay = 1200000;
+    let delay = 300000;
     try {
       const response = await fetch(panel.dataset.url, {cache: 'no-store'});
       if (!response.ok) throw new Error('Activity unavailable');
       const data = await response.json();
       const fragment = document.createDocumentFragment();
-      for (const item of (data.items || []).slice(0, 1)) {
+      const seenServices = new Set();
+      for (const item of (data.items || []).slice(0, 2)) {
+        if (!['MTN NORMAL', 'MTN EXPRESS'].includes(item.service) || seenServices.has(item.service)) continue;
         if (!/^0\d{2}\*{5}\d{2}$/.test(item.phone) || ![1,3,5].includes(item.illustrative_minutes)) continue;
+        seenServices.add(item.service);
         const card = element('article', 'order-activity__card');
+        if (item.image_url) {
+          const url = new URL(item.image_url, location.origin);
+          if (['http:', 'https:'].includes(url.protocol)) {
+            const background = element('img', 'order-activity__background');
+            background.src = url.href;
+            background.alt = '';
+            background.setAttribute('aria-hidden', 'true');
+            card.append(background);
+          }
+        }
         const service = element('div', 'order-activity__service');
         const check = element('span', 'order-activity__check', '✓');
         check.setAttribute('aria-hidden', 'true');
         service.append(check, document.createTextNode(String(item.service)));
         const recipient = element('div', 'order-activity__recipient');
         recipient.append(element('span', 'order-activity__caption', 'Completed delivery'), document.createTextNode(item.phone));
+        const dates = element('div', 'order-activity__dates');
+        dates.append(recordedTime('Placed', item.placed_at), recordedTime('Delivered', item.delivered_at));
         const timing = element('div', 'order-activity__timing');
         timing.append(element('span', '', 'Illustrative delivery time'), element('span', 'order-activity__minutes', `About ${item.illustrative_minutes} min`));
-        card.append(service, recipient, timing);
+        card.append(service, recipient, dates, timing);
         fragment.append(card);
       }
       cards.replaceChildren(fragment);
       panel.hidden = !cards.childElementCount;
       const seconds = Number(data.refresh_after_seconds);
-      if (Number.isFinite(seconds)) delay = Math.max(1000, Math.min(1200000, seconds * 1000));
+      if (Number.isFinite(seconds)) delay = Math.max(1000, Math.min(300000, seconds * 1000));
     } catch (_) {
       panel.hidden = true;
       cards.replaceChildren();

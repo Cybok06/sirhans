@@ -20,6 +20,31 @@ class StoreCheckoutTests(unittest.TestCase):
         self.app.secret_key = "test"
         self.app.register_blueprint(store_page.stores_bp)
 
+    def test_store_activity_uses_platform_deliveries_for_both_services(self):
+        from datetime import datetime
+        from public_order_activity import public_order_activity
+
+        database = mongomock.MongoClient().activity
+        for slug, service, phone, hour in (
+            ('my-store', 'MTN NORMAL', '0241234530', 10),
+            ('other-store', 'MTN NORMAL', '0241234531', 11),
+            (None, 'MTN EXPRESS', '0241234532', 12),
+        ):
+            database.orders.insert_one({
+                'store_slug': slug, 'status': 'delivered',
+                'created_at': datetime(2026, 12, 17, hour, 0),
+                'delivered_at': datetime(2026, 12, 17, hour, 3),
+                'items': [{'serviceName': service, 'phone': phone, 'line_status': 'delivered'}],
+            })
+        with patch.object(store_page, 'stores_col') as stores, patch.object(
+            store_page, 'orders_col', database.orders
+        ), patch.object(store_page, 'services_col', database.services):
+            stores.find_one.return_value = {'slug': 'my-store', 'status': 'published'}
+            response = self.app.test_client().get('/api/store/my-store/activity')
+        self.assertEqual(200, response.status_code)
+        self.assertEqual(public_order_activity(database.orders, services=database.services), response.get_json())
+        self.assertEqual(['024*****31', '024*****32'], [item['phone'] for item in response.get_json()['items']])
+
     def test_successful_payment_uses_shared_order_processor(self):
         cart = [{"serviceId": "service-1", "phone": "0551234567", "amount": 10}]
         store = {"_id": "store-1", "slug": "test-store"}

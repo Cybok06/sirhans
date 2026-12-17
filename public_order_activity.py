@@ -24,14 +24,12 @@ def masked_phone(value):
     return digits[:3] + "*****" + digits[-2:]
 
 
-def public_order_activity(orders, store_slug=None, services=None):
-    """Two MTN spotlights, with masked recipients and recorded timestamps only."""
+def public_order_activity(orders, services=None):
+    """Latest MTN deliveries across all order sources, with masked recipients."""
     selected = []
     for service in SPOTLIGHT_SERVICES:
         name_pattern = r"^\s*" + r"\s+".join(service.split()) + r"\s*$"
         query = {"status": "delivered", "items.serviceName": {"$regex": name_pattern, "$options": "i"}}
-        if store_slug is not None:
-            query["store_slug"] = store_slug
         # Rank by delivery, including per-line timestamps in bulk orders.
         # Legacy records without a delivery timestamp use their last status
         # update for ordering only; their displayed delivery time stays empty.

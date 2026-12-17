@@ -24,22 +24,22 @@ class PublicOrderActivityTests(unittest.TestCase):
         for phone in (None, "invalid", "241234530", "024123453099"):
             self.assertIsNone(masked_phone(phone))
 
-    def test_store_scope_delivered_status_and_private_fields(self):
+    def test_all_sources_delivered_status_and_private_fields(self):
         self.add_order()
-        self.add_order(slug="beta", phone="0551234567")
+        self.add_order(slug="beta", phone="0551234567", serviceName="MTN EXPRESS")
         self.add_order(status="processing", phone="0201234567")
         self.add_order(phone="0271234567", line_status="failed")
-        payload = public_order_activity(self.orders, "alpha")
-        self.assertEqual(1, len(payload["items"]))
+        payload = public_order_activity(self.orders)
+        self.assertEqual(2, len(payload["items"]))
         self.assertEqual("024*****30", payload["items"][0]["phone"])
         self.assertEqual({"service", "phone", "delivery_seconds", "placed_at", "delivered_at", "image_url"}, set(payload["items"][0]))
         serialized = json.dumps(payload)
-        for secret in ("0241234530", "055", "020", "027", "PRIVATE-ORDER", "private@example.com"):
+        for secret in ("0241234530", "0551234567", "020", "027", "PRIVATE-ORDER", "private@example.com"):
             self.assertNotIn(secret, serialized)
 
-    def test_empty_store_never_uses_other_stores(self):
-        self.add_order(slug="beta")
-        self.assertEqual([], public_order_activity(self.orders, "alpha")["items"])
+    def test_no_delivered_orders_hides_activity(self):
+        self.add_order(slug="beta", status="processing")
+        self.assertEqual([], public_order_activity(self.orders)["items"])
 
     def test_single_latest_per_service_and_fifteen_second_refresh(self):
         for suffix in range(10):
@@ -133,13 +133,15 @@ class PublicOrderActivityTests(unittest.TestCase):
         self.assertEqual("2026-12-17T12:10:00+00:00", item["delivered_at"])
         self.assertEqual(600, item["delivery_seconds"])
 
-    def test_store_latest_delivery_never_uses_another_store(self):
+    def test_latest_delivery_uses_all_stores_and_direct_orders(self):
         self.add_order(slug="alpha", phone="0241234530")
         self.add_order(slug="beta", phone="0241234531")
         self.orders.update_one({"store_slug": "alpha"}, {"$set": {"delivered_at": datetime(2026, 12, 17, 12, 0)}})
         self.orders.update_one({"store_slug": "beta"}, {"$set": {"delivered_at": datetime(2026, 12, 17, 13, 0)}})
-        self.assertEqual("024*****30", public_order_activity(self.orders, "alpha")["items"][0]["phone"])
         self.assertEqual("024*****31", public_order_activity(self.orders)["items"][0]["phone"])
+        self.add_order(slug=None, phone="0241234532")
+        self.orders.update_one({"items.phone": "0241234532"}, {"$set": {"delivered_at": datetime(2026, 12, 17, 14, 0)}})
+        self.assertEqual("024*****32", public_order_activity(self.orders)["items"][0]["phone"])
 
     def test_invalid_numbers_and_duplicate_masks_are_omitted(self):
         self.add_order(phone="bad")

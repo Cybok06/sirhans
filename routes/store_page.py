@@ -1593,7 +1593,7 @@ def store_activity(slug):
     if not store:
         abort(404)
     try:
-        payload = public_order_activity(orders_col, store_slug=slug, services=services_col)
+        payload = public_order_activity(orders_col, services=services_col)
     except Exception:
         payload = {"items": [], "refresh_after_seconds": 15}
     response = jsonify(payload)
